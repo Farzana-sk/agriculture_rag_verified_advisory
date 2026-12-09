@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -13,7 +14,18 @@ SQLITE_PATH = DATA_DIR / "advisory.db"
 TEST_QUESTIONS_CSV = DATA_DIR / "test_questions.csv"
 EVAL_RESULTS_CSV = DATA_DIR / "evaluation_results.csv"
 
-EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "BAAI/bge-m3")
+VERIFIER_EMBEDDING_MODEL_NAME = os.getenv(
+    "VERIFIER_EMBEDDING_MODEL_NAME",
+    "sentence-transformers/all-MiniLM-L6-v2",
+)
+RERANKER_MODEL_NAME = os.getenv("RERANKER_MODEL_NAME", "BAAI/bge-reranker-base")
+RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() in {"1", "true", "yes"}
+RERANK_CANDIDATES = int(os.getenv("RERANK_CANDIDATES", "30"))
+CHROMA_COLLECTION_NAME = (
+    "agri_advisory_"
+    + re.sub(r"[^a-z0-9_-]", "-", EMBEDDING_MODEL_NAME.lower()).strip("-")[-45:]
+)
 LLM_MODEL = os.getenv("GROQ_LLM_MODEL", "openai/gpt-oss-20b")
 STT_MODEL = os.getenv("GROQ_STT_MODEL", "whisper-large-v3-turbo")
 TAU_THRESHOLD = float(os.getenv("TAU_THRESHOLD", "0.60"))

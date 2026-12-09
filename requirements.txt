@@ -6,6 +6,7 @@ langchain
 langchain-community
 chromadb
 sentence-transformers
+rank-bm25
 pypdf
 scikit-learn
 pandas
