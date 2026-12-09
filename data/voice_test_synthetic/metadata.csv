@@ -1,0 +1,26 @@
+﻿filename,id,language,transcript,sample_rate_hz,channels,encoding,voice_type,tts_engine,accent_note
+English/Q01.wav,Q01,English,What is the crop duration of Sona Mahsuri?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+English/Q02.wav,Q02,English,What is the crop duration of Samba Mahsuri?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+English/Q03.wav,Q03,English,Which area is Sona Mahsuri suitable for?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+English/Q04.wav,Q04,English,Which season is LHDP Cotton-1 grown in?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+English/Q05.wav,Q05,English,What spacing is recommended for LHDP Cotton-1?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+English/Q06.wav,Q06,English,What is the ginning out turn of LHDP Cotton-1?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+English/Q07.wav,Q07,English,What is the potential yield of LAHB Cotton-1?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+English/Q08.wav,Q08,English,What is the crop duration of the Tirupati 1 groundnut variety?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+English/Q09.wav,Q09,English,Which groundnut variety is moderately tolerant to Kalahasti malady?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+English/Q10.wav,Q10,English,What is the seed rate for tomato?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T01.wav,T01,Telugu,సోనా మసూరి పంట కాలం ఎంత?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T02.wav,T02,Telugu,సాంబ మసూరి పంట కాలం ఎంత?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T03.wav,T03,Telugu,LHDP కాటన్-1 ఏ సీజన్‌లో సాగు చేస్తారు?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T04.wav,T04,Telugu,LAHB కాటన్-1 దిగుబడి ఎంత?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T05.wav,T05,Telugu,తిరుపతి 1 వేరుశనగ రకం పంట కాలం ఎంత?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T06.wav,T06,Telugu,టమాటా విత్తన మోతాదు ఎంత?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T07.wav,T07,Telugu,వంకాయ మొక్కల మధ్య దూరం ఎంత ఉండాలి?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T08.wav,T08,Telugu,మిరప విత్తన మోతాదు ఎంత?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T09.wav,T09,Telugu,టమాటా విత్తనాలను ఏ మందుతో శుద్ధి చేయాలి?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Telugu/T10.wav,T10,Telugu,పత్తి రకాలు ఏమిటి?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Hindi/H01.wav,H01,Hindi,धान की किस्मों के बारे में बताइए।,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Hindi/H02.wav,H02,Hindi,कपास की फसल की अवधि कितनी होती है?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Hindi/H03.wav,H03,Hindi,मूंगफली की बुवाई कब करनी चाहिए?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Hindi/H04.wav,H04,Hindi,टमाटर के बीजों का उपचार कैसे करें?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
+Hindi/H05.wav,H05,Hindi,गन्ने की कटाई कब करनी चाहिए?,16000,1,PCM 16-bit WAV,AI-generated synthetic male voice,eSpeak,Not a verified natural Indian accent; see README.
