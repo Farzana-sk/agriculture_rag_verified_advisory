@@ -46,7 +46,10 @@ def run_advisory(question: str, language: str | None = None) -> dict:
     # the dropdown is English.
     output_lang = detect_language(question, language)
     search_query = question if output_lang == "en" else rewrite_to_english(question)
-    sources = retrieve_documents(search_query)
+    sources = retrieve_documents(
+        search_query,
+        additional_queries=[question] if output_lang in {"te", "hi"} else None,
+    )
     context = build_context(sources)
     generated = generate_answer(search_query, context)
     verification = verify_answer(generated, context, TAU_THRESHOLD, sources)

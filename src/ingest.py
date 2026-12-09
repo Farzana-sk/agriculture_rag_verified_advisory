@@ -9,11 +9,13 @@ from langchain_community.vectorstores import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 try:
-    from .config import CHROMA_DB_DIR, RAW_PDF_DIR, ROOT_DIR, SKIP_PDF_SUBSTRINGS
+    from .config import CHROMA_COLLECTION_NAME, CHROMA_DB_DIR, RAW_PDF_DIR, ROOT_DIR, SKIP_PDF_SUBSTRINGS
     from .embeddings import get_embedding_model
+    from .retrieval_metadata import infer_document_metadata
 except ImportError:  # pragma: no cover - script execution support
-    from config import CHROMA_DB_DIR, RAW_PDF_DIR, ROOT_DIR, SKIP_PDF_SUBSTRINGS
+    from config import CHROMA_COLLECTION_NAME, CHROMA_DB_DIR, RAW_PDF_DIR, ROOT_DIR, SKIP_PDF_SUBSTRINGS
     from embeddings import get_embedding_model
+    from retrieval_metadata import infer_document_metadata
 
 
 def is_knowledge_pdf(path: Path) -> bool:
@@ -68,17 +70,27 @@ def ingest_documents() -> int:
         separators=["\n\n", "\n", " ", ""],
     )
     chunks = splitter.split_documents(documents)
+    for chunk in chunks:
+        chunk.metadata.update(
+            infer_document_metadata(
+                str(chunk.metadata.get("source", "")),
+                chunk.page_content,
+            )
+        )
     print(f"Total chunks generated: {len(chunks)}")
 
     print("\n--- Step 3: Generating Embeddings and Building ChromaDB ---")
-    persist_dir = Path(CHROMA_DB_DIR)
-    if persist_dir.exists():
-        shutil.rmtree(persist_dir)
+    Chroma(
+        persist_directory=CHROMA_DB_DIR,
+        embedding_function=get_embedding_model(),
+        collection_name=CHROMA_COLLECTION_NAME,
+    ).delete_collection()
 
     Chroma.from_documents(
         documents=chunks,
         embedding=get_embedding_model(),
         persist_directory=CHROMA_DB_DIR,
+        collection_name=CHROMA_COLLECTION_NAME,
     )
     print(f"\n[SUCCESS] Vector indexing complete. Saved to: {CHROMA_DB_DIR}/")
     return len(chunks)

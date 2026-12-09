@@ -2,10 +2,10 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 try:
     from .config import TAU_THRESHOLD
-    from .embeddings import get_embedding_model
+    from .embeddings import get_verifier_embedding_model
 except ImportError:  # pragma: no cover - script execution support
     from config import TAU_THRESHOLD
-    from embeddings import get_embedding_model
+    from embeddings import get_verifier_embedding_model
 
 
 def _as_text(value: str | None) -> str:
@@ -17,7 +17,7 @@ def cosine_trust_score(answer: str, context: str) -> float:
     context_text = _as_text(context).strip()
     if not answer_text or not context_text:
         return 0.0
-    model = get_embedding_model()
+    model = get_verifier_embedding_model()
     answer_vec = model.embed_query(answer_text[:1500])
     context_vec = model.embed_query(context_text[:2500])
     return float(cosine_similarity([answer_vec], [context_vec])[0][0])
