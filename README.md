@@ -13,7 +13,9 @@ Final-year AIML major project, VVIT (AIML-C10). Most agricultural chatbots retur
 ## Features
 
 - Voice or text questions in Telugu, Hindi and English (Groq Whisper speech-to-text)
-- Retrieval from official PoP PDFs (ChromaDB + `all-MiniLM-L6-v2`)
+- Multilingual dense retrieval from official PoP PDFs (ChromaDB + BGE-M3)
+- Hybrid retrieval (BM25 + dense search), reciprocal-rank fusion, and BGE reranking
+- Crop and Andhra-region metadata filters, with source/page citations
 - Answer generation restricted to the retrieved context (Groq `openai/gpt-oss-20b`)
 - **Answer verification with a visible Trust Score** (PASS / REJECT at `τ = 0.60`)
 - Source citations (file and page) for every answer
@@ -28,18 +30,20 @@ Final-year AIML major project, VVIT (AIML-C10). Most agricultural chatbots retur
 ```mermaid
 flowchart LR
     A[Voice or text question] --> B[Whisper STT and language detection]
-    B --> C[Rewrite to English search query]
-    C --> D[ChromaDB retrieval of PoP chunks]
-    D --> E[LLM answer from context only]
-    E --> F{Cosine similarity at least 0.60?}
-    F -- PASS --> G[Translate and check numbers and units]
-    F -- REJECT --> H[Refuse: not enough official evidence]
-    G --> I[Show answer, Trust Score and sources]
-    H --> I
-    I --> J[Text-to-speech]
+    B --> C[English rewrite + original-language query]
+    C --> D[BM25 + BGE-M3 dense retrieval]
+    D --> E[Crop/region metadata filters + reciprocal-rank fusion]
+    E --> F[BGE reranker]
+    F --> G[LLM answer from context only]
+    G --> H{Cosine similarity at least 0.60?}
+    H -- PASS --> I[Translate and check numbers and units]
+    H -- REJECT --> J[Refuse: not enough official evidence]
+    I --> K[Show answer, Trust Score and sources]
+    J --> K
+    K --> L[Text-to-speech]
 ```
 
-Verification is always done on the **English** answer against the English source text. Translation happens only after an answer has passed.
+Retrieval searches both the English rewrite and the original Telugu/Hindi query. Verification is always done on the **English** answer against the English source text. Translation happens only after an answer has passed.
 
 ## Screenshots
 
@@ -58,6 +62,8 @@ Verification is always done on the **English** answer against the English source
 ## Evaluation
 
 `python src/evaluate_verifier.py` runs the full pipeline on a labelled question set and compares **plain RAG (every answer released)** with **RAG + verification**. Questions are labelled PASS (answer is in the documents), REJECT (not in the documents) or BOUNDARY (partly covered; not counted in accuracy).
+
+The published figures below are the existing MiniLM-only retrieval baseline. Re-run both evaluators after rebuilding the BGE-M3 index to measure the current retrieval setup.
 
 | | English (30 questions) | Telugu (20 questions) |
 | --- | --- | --- |
@@ -86,6 +92,8 @@ python src/ingest.py
 python run_api.py
 ```
 
+Ingestion rebuilds the active model-specific Chroma collection with crop/region metadata while preserving other collections. Re-run it whenever you change `EMBEDDING_MODEL_NAME` or update the source PDFs. The existing MiniLM verifier model remains separate so the `τ = 0.60` verification behavior stays calibrated.
+
 In another terminal, start the UI:
 
 ```bash
@@ -101,13 +109,20 @@ Run the evaluations:
 ```bash
 python src/evaluate_verifier.py
 python src/evaluate_verifier.py data/test_questions_telugu.csv
+python src/evaluate_retrieval.py
+python src/evaluate_retrieval.py data/test_questions_telugu.csv
 ```
+
+The retrieval evaluator reports source-hit Recall@1/3/5 and MRR against the cited `source` labels in the gold question sets. It writes per-question results under `data/retrieval_evaluation_results_*.csv`.
 
 ## Project layout
 
 ```text
 src/                 FastAPI backend: RAG, verification, translation, STT, TTS
   pipeline.py        retrieve -> generate -> verify -> translate
+  retrieve.py        BM25 + dense retrieval -> reciprocal-rank fusion -> reranking
+  retrieval_metadata.py  crop/region labels and query filters
+  evaluate_retrieval.py  source-hit Recall@k and MRR
   verify.py          cosine-similarity verification (tau = 0.60)
   language.py        language detection, safe translation, speech text
   evaluate_verifier.py   with vs without verification
@@ -123,11 +138,18 @@ docs/screenshots/    images used in this README
 python -m unittest src.test_language_speech
 ```
 
+Run retrieval-engine tests with:
+
+```bash
+python -m unittest src.test_retrieval_engine
+```
+
 ## Limitations
 
 - Cosine similarity measures how close the answer is to the evidence, not whether every fact in it is correct. A fluent but wrong answer can still score high, so the Trust Score supports, and does not replace, expert advice.
 - The knowledge base covers only the PDFs in `data/raw_pdfs/`; other questions are refused.
-- Retrieval uses an English-only embedding model, so Telugu and Hindi questions are rewritten to English first; a poor rewrite lowers retrieval quality.
+- Telugu and Hindi retrieval also searches the original question, but a poor English rewrite can still affect generation and reranking.
+- BGE-M3 and the BGE reranker are local Hugging Face models; first use requires downloading them. Rebuild the vector index after changing the embedding model.
 - Hindi has basic support and limited testing; Telugu and English are the primary languages.
 - The prototype stores query history in SQLite. PostgreSQL is the planned production database.
 - Advice is decision support for farmers, not a replacement for the local agriculture officer.
