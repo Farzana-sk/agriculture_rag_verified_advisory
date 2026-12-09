@@ -1,34 +1,26 @@
+import re
+from functools import lru_cache
 from pathlib import Path
 
-try:
-    from .config import RETRIEVE_K
-    from .embeddings import get_vector_store
-except ImportError:  # pragma: no cover - script execution support
-    from config import RETRIEVE_K
-    from embeddings import get_vector_store
+from langchain_core.documents import Document
+from rank_bm25 import BM25Okapi
 
-CROP_FILES = {
-    "cotton": "cotton.pdf",
-    "pratti": "cotton.pdf",
-    "prathi": "cotton.pdf",
-    "paddy": "paddy.pdf",
-    "rice": "paddy.pdf",
-    "vari": "paddy.pdf",
-    "groundnut": "groundnut.pdf",
-    "peanut": "groundnut.pdf",
-    "tomato": "pop_veg_culti (1).pdf",
-    "chilli": "pop_veg_culti (1).pdf",
-    "chili": "pop_veg_culti (1).pdf",
-    "brinjal": "pop_veg_culti (1).pdf",
-    "vegetable": "pop_veg_culti (1).pdf",
-    "nursery": "pop_veg_culti (1).pdf",
-    "bhendi": "pop_veg_culti (1).pdf",
-    "okra": "pop_veg_culti (1).pdf",
-    "coconut": "pop_hf.pdf",
-    "arecanut": "pop_hf.pdf",
-    "mango": "pop_hf.pdf",
-    "banana": "pop_hf.pdf",
-}
+try:
+    from .config import RERANK_CANDIDATES, RERANK_ENABLED, RETRIEVE_K
+    from .embeddings import get_reranker, get_vector_store
+    from .retrieval_metadata import (
+        chroma_where_filter,
+        metadata_matches_filters,
+        query_metadata_filters,
+    )
+except ImportError:  # pragma: no cover - script execution support
+    from config import RERANK_CANDIDATES, RERANK_ENABLED, RETRIEVE_K
+    from embeddings import get_reranker, get_vector_store
+    from retrieval_metadata import (
+        chroma_where_filter,
+        metadata_matches_filters,
+        query_metadata_filters,
+    )
 
 
 def _is_boilerplate(text: str) -> bool:
@@ -49,66 +41,151 @@ def _is_boilerplate(text: str) -> bool:
     return False
 
 
-def _general_files() -> set[str]:
-    """Crop-independent documents (e.g. the Panchangam calendars) that may answer
-    any crop question, such as sowing and harvest timing."""
-    try:
-        from .config import RAW_PDF_DIR
-    except ImportError:  # pragma: no cover - script execution support
-        from config import RAW_PDF_DIR
-    return {p.name.lower() for p in RAW_PDF_DIR.glob("*.pdf") if "panchangam" in p.name.lower()}
+def _tokenize(text: str) -> list[str]:
+    return re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
 
 
-def _preferred_files(query: str) -> set[str]:
-    lowered = query.lower()
-    preferred = {filename for crop, filename in CROP_FILES.items() if crop in lowered}
-    # Keep the crop's own PDF first, but never hide the general documents.
-    return preferred | _general_files() if preferred else preferred
+@lru_cache(maxsize=1)
+def _load_sparse_index() -> tuple[list[Document], BM25Okapi | None]:
+    raw = get_vector_store().get(include=["documents", "metadatas"])
+    texts = raw.get("documents") or []
+    metadatas = raw.get("metadatas") or []
+    documents = [
+        Document(page_content=text, metadata=metadata or {})
+        for text, metadata in zip(texts, metadatas)
+        if text and _tokenize(text)
+    ]
+    tokenized = [_tokenize(document.page_content) for document in documents]
+    return documents, BM25Okapi(tokenized) if tokenized else None
 
 
-def retrieve_documents(query: str, k: int = RETRIEVE_K) -> list[dict]:
+def _document_key(document: Document) -> tuple[str, str, str]:
+    source = str(document.metadata.get("source", "")).casefold()
+    page = str(document.metadata.get("page", ""))
+    return source, page, document.page_content[:200].casefold()
+
+
+def _rank_sparse(
+    query: str,
+    filters: dict[str, list[str]],
+    candidate_k: int,
+) -> list[Document]:
+    documents, index = _load_sparse_index()
+    tokens = _tokenize(query)
+    if index is None or not tokens:
+        return []
+
+    scores = index.get_scores(tokens)
+    eligible = [
+        idx
+        for idx, document in enumerate(documents)
+        if not _is_boilerplate(document.page_content)
+        and metadata_matches_filters(document.metadata, filters)
+                if not _is_boilerplate(document.page_content)
+        and metadata_matches_filters(document.metadata, filters)
+        and scores[idx] > 0
+    ]
+    
+    ranked_indices = sorted(eligible, key=lambda idx: float(scores[idx]), reverse=True)
+    return [documents[idx] for idx in ranked_indices[:candidate_k]]
+
+
+def reciprocal_rank_fusion(
+    rankings: list[list[Document]],
+    rrf_k: int = 60,
+) -> list[tuple[Document, float]]:
+    scores: dict[tuple[str, str, str], float] = {}
+    documents: dict[tuple[str, str, str], Document] = {}
+    for ranking in rankings:
+        seen = set()
+        for rank, document in enumerate(ranking, start=1):
+            key = _document_key(document)
+            if key in seen:
+                continue
+            seen.add(key)
+            documents[key] = document
+            scores[key] = scores.get(key, 0.0) + 1.0 / (rrf_k + rank)
+    return sorted(
+        ((documents[key], score) for key, score in scores.items()),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+
+
+def _rerank(query: str, documents: list[Document]) -> list[Document]:
+    if not RERANK_ENABLED or len(documents) < 2:
+        return documents
+    pairs = [(query, document.page_content) for document in documents]
+    scores = get_reranker().predict(pairs, batch_size=8)
+    return [
+        document
+        for document, _ in sorted(
+            zip(documents, scores),
+            key=lambda item: float(item[1]),
+            reverse=True,
+        )
+    ]
+
+
+def retrieve_documents(
+    query: str,
+    k: int = RETRIEVE_K,
+    additional_queries: list[str] | None = None,
+) -> list[dict]:
+    if not query.strip() or k <= 0:
+        return []
+
+    queries = list(dict.fromkeys(
+        candidate.strip()
+        for candidate in [query, *(additional_queries or [])]
+        if candidate and candidate.strip()
+    ))
+    filters = query_metadata_filters(" ".join(queries))
+    where = chroma_where_filter(filters)
+    candidate_k = max(k * 8, 40)
+    rankings = []
+    documents_by_key = {}
     vector_db = get_vector_store()
-    scored_docs = vector_db.similarity_search_with_score(query, k=max(k * 4, 16))
-    preferred = _preferred_files(query)
 
-    ranked = []
+    for candidate_query in queries:
+        dense_docs = [
+            document
+            for document, _ in vector_db.similarity_search_with_score(
+                candidate_query,
+                k=candidate_k,
+                filter=where,
+            )
+            if not _is_boilerplate(document.page_content)
+            and metadata_matches_filters(document.metadata, filters)
+        ]
+        sparse_docs = _rank_sparse(candidate_query, filters, candidate_k)
+        for document in [*dense_docs, *sparse_docs]:
+            documents_by_key[_document_key(document)] = document
+        rankings.extend([dense_docs, sparse_docs])
+
+    fused = reciprocal_rank_fusion(rankings)
+    candidates = [
+        documents_by_key[_document_key(document)]
+        for document, _ in fused[:max(k, RERANK_CANDIDATES)]
+    ]
+    reranked = _rerank(query, candidates)
+
+    results = []
     seen = set()
-    for doc, distance in scored_docs:
-        snippet = doc.page_content.strip()
-        fingerprint = snippet[:160].lower()
-        if fingerprint in seen or _is_boilerplate(snippet):
+    for document in reranked:
+        snippet = document.page_content.strip()
+        fingerprint = snippet[:160].casefold()
+        if fingerprint in seen:
             continue
         seen.add(fingerprint)
 
-        source = Path(str(doc.metadata.get("source", "Unknown"))).name
-        page = doc.metadata.get("page", "Unknown")
+        source = Path(str(document.metadata.get("source", "Unknown"))).name
+        page = document.metadata.get("page", "Unknown")
         if isinstance(page, int):
-            page = page + 1
-
-        score = float(distance)
-        if preferred and source.lower() in preferred:
-            score -= 0.35
-        elif preferred:
-            score += 0.12
-        ranked.append(
-            {
-                "file": source,
-                "page": page,
-                "snippet": snippet,
-                "score": score,
-            }
-        )
-
-    ranked.sort(key=lambda item: item["score"])
-    if preferred:
-        filtered = [item for item in ranked if item["file"].lower() in preferred]
-        if len(filtered) >= min(3, k):
-            ranked = filtered
-
-    results = []
-    for item in ranked[:k]:
-        item.pop("score", None)
-        results.append(item)
+            page += 1
+        results.append({"file": source, "page": page, "snippet": snippet})
+        if len(results) >= k:
+            break
     return results
 
 
