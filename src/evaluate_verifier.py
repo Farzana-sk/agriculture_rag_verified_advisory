@@ -64,8 +64,13 @@ def main() -> None:
     for _, row in df.iterrows():
         question = row["question"]
         # Same as the live app: non-English questions become an English search query.
-        query = question if detect_language(question, None) == "en" else rewrite_to_english(question)
-        sources = retrieve_documents(query, k=RETRIEVE_K)
+        language = detect_language(question, None)
+        query = question if language == "en" else rewrite_to_english(question)
+        sources = retrieve_documents(
+            query,
+            k=RETRIEVE_K,
+            additional_queries=[question] if language in {"te", "hi"} else None,
+        )
         context = build_context(sources)
         # No try/except on purpose: a missing key or API error must STOP the run,
         # not silently write junk rows into the results.
