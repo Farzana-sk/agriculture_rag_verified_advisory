@@ -23,25 +23,15 @@ Final-year AIML major project, VVIT (AIML-C10). Most agricultural chatbots retur
 - Spoken answers (edge-tts neural voices), played in short pieces so playback starts quickly
 - History of previous questions
 
-## How it works
+## Pipeline
 
 ![Architecture](docs/screenshots/architecture_diagram.png)
 
-```mermaid
-flowchart LR
-    A[Voice or text question] --> B[Whisper STT and language detection]
-    B --> C[English rewrite + original-language query]
-    C --> D[BM25 + BGE-M3 dense retrieval]
-    D --> E[Crop/region metadata filters + reciprocal-rank fusion]
-    E --> F[BGE reranker]
-    F --> G[LLM answer from context only]
-    G --> H{Cosine similarity at least 0.60?}
-    H -- PASS --> I[Translate and check numbers and units]
-    H -- REJECT --> J[Refuse: not enough official evidence]
-    I --> K[Show answer, Trust Score and sources]
-    J --> K
-    K --> L[Text-to-speech]
-```
+1. Speech-to-text (Groq Whisper) and language detection
+2. Hybrid retrieval over ChromaDB: BGE-M3 (`BAAI/bge-m3`) multilingual dense embeddings plus BM25 keyword search, merged with Reciprocal Rank Fusion, optional reranking with `BAAI/bge-reranker-base`, and crop/region metadata filters
+3. Groq LLM generation (`openai/gpt-oss-20b`; context-only)
+4. Cosine similarity verification (`tau = 0.6`). The verifier keeps using `sentence-transformers/all-MiniLM-L6-v2` so trust scores stay comparable across retriever changes
+5. Text-to-speech of the verified (or refused) answer
 
 Retrieval searches both the English rewrite and the original Telugu/Hindi query. Verification is always done on the **English** answer against the English source text. Translation happens only after an answer has passed.
 
@@ -92,6 +82,8 @@ python src/ingest.py
 python run_api.py
 ```
 
+The first ingest downloads the BGE-M3 model (about 2 GB) and takes roughly 15 to 30 minutes on CPU.
+
 Ingestion rebuilds the active model-specific Chroma collection with crop/region metadata while preserving other collections. Re-run it whenever you change `EMBEDDING_MODEL_NAME` or update the source PDFs. The existing MiniLM verifier model remains separate so the `τ = 0.60` verification behavior stays calibrated.
 
 In another terminal, start the UI:
@@ -114,6 +106,23 @@ python src/evaluate_retrieval.py data/test_questions_telugu.csv
 ```
 
 The retrieval evaluator reports source-hit Recall@1/3/5 and MRR against the cited `source` labels in the gold question sets. It writes per-question results under `data/retrieval_evaluation_results_*.csv`.
+
+### Retrieval evaluation (M2)
+
+```bash
+python src/retrieval_eval.py --live --telugu --tag bgem3_hybrid
+```
+
+BGE-M3 index (2018 chunks); gold set English n=13, Telugu n=9.
+
+| Setup | Lang | Recall@1 | Recall@5 | Recall@10 | MRR |
+|---|---|---|---|---|---|
+| BGE-M3 hybrid | en | 0.38 | 0.46 | 0.46 | 0.41 |
+| BGE-M3 hybrid | te | 0.22 | 0.33 | 0.33 | 0.24 |
+| BGE-M3 hybrid + rerank | en | 0.38 | 0.46 | 0.46 | 0.42 |
+| BGE-M3 hybrid + rerank | te | 0.33 | 0.33 | 0.33 | 0.33 |
+
+The gold set is small, so one question changes a score by 8 to 11 points; the full table is in `docs/m2/live_comparison.md`.
 
 ## Project layout
 
