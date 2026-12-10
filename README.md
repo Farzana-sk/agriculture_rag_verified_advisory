@@ -58,13 +58,13 @@ The published figures below are the existing MiniLM-only retrieval baseline. Re-
 | | English (30 questions) | Telugu (20 questions) |
 | --- | --- | --- |
 | Plain RAG: unsafe answers released (question not in documents) | 10 / 10 (100%) | 5 / 5 (100%) |
-| RAG + verification: unsafe answers released | 4 / 10 (40%) | 1 / 5 (20%) |
-| RAG + verification: valid answers wrongly refused | 6 / 15 (40%) | 3 / 13 (23%) |
-| Accuracy on PASS/REJECT rows | 60.0% | 77.8% |
-| ROC-AUC of the cosine score | 0.62 | 0.77 |
+| RAG + verification: unsafe answers released | 4 / 10 (40%) | 2 / 5 (40%) |
+| RAG + verification: valid answers refused (false rejects) | 5 / 15 (33.3%) | 5 / 13 (38.5%) |
+| Accuracy on PASS/REJECT rows | 64.0% | 61.1% |
+| ROC-AUC of the cosine score | 0.713 | 0.646 |
 | Mean score, answerable / unanswerable | 0.637 / 0.596 | 0.664 / 0.498 |
 
-Verification cuts unsafe releases from 100% to 40% (English) and 20% (Telugu), at the cost of refusing some valid answers. The threshold sweep in the output shows this trade-off: a lower `τ` refuses fewer valid answers but lets more unsafe ones through. The question sets are small, so these numbers are indicative, not definitive.
+Verification cuts unsafe releases from 100% to 40% (English) and 40% (Telugu), at the cost of refusing some valid answers. The threshold sweep in the output shows this trade-off: a lower `τ` refuses fewer valid answers but lets more unsafe ones through. The question sets are small, so these numbers are indicative, not definitive. Scores vary slightly between runs because the answers are regenerated, so treat these numbers as indicative.
 
 ## Quick start
 
