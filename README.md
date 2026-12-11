@@ -169,6 +169,7 @@ python -m unittest src.test_retrieval_engine
 - Multilingual embeddings so Telugu and Hindi text can be retrieved directly
 - Larger evaluation sets and wider Hindi testing
 - PostgreSQL for production, and a trusted-source web fallback for questions outside the documents
+#we have worked on this
 
 ## Team
 
