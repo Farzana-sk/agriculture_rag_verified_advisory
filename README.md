@@ -34,9 +34,7 @@ Final-year AIML major project, VVIT (AIML-C10). Most agricultural chatbots retur
 5. Text-to-speech of the verified (or refused) answer
 
 Retrieval searches both the English rewrite and the original Telugu/Hindi query. Verification is always done on the **English** answer against the English source text. Translation happens only after an answer has passed.
-
-## Screenshots
-
+## screenshots
 | English verified answer | Telugu verified answer |
 | --- | --- |
 | ![English answer](docs/screenshots/English%20output1.png) | ![Telugu answer](docs/screenshots/Telugu%20output.png) |
